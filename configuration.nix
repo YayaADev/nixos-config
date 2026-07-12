@@ -13,7 +13,7 @@ in {
   system.stateVersion = "26.05";
   services.resolved.enable = false;
 
-  nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) ["netdata"];
+  nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) ["netdata" "claude-code"];
 
   nixpkgs.overlays = [
     (final: prev: {

@@ -175,6 +175,12 @@
       description = "KoInsight Reading Stats + KOSync Position Sync";
       systemUser = false;
     };
+    grammar-quiz = {
+      port = 3141;
+      hostname = "grammar.home";
+      description = "Grammar Quiz";
+      systemUser = false;
+    };
     unpackerr = {
       description = "Unpackerr Archive Extraction";
       systemUser = true;
