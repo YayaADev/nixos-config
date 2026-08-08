@@ -55,7 +55,6 @@ in {
     deadnix
     statix
     pre-commit
-    opencode
     eza
     bat
     fastfetch

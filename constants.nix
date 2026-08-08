@@ -123,22 +123,6 @@
       description = "Netdata Monitoring";
       systemUser = false;
     };
-    tdarr = {
-      port = 8265;
-      serverPort = 8266;
-      hostname = "tdarr.home";
-      description = "Tdarr Media Transcoding";
-      systemUser = true;
-      uid = 972;
-      gid = 965;
-      extraGroups = [
-        "video"
-        "render"
-        "media"
-      ];
-      createHome = true;
-      homeDir = "/var/lib/tdarr";
-    };
     audiobookshelf = {
       port = 13378;
       hostname = "audiobookshelf.home";
