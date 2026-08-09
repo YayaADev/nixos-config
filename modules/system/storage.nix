@@ -69,7 +69,6 @@ in {
       "d /data/media/downloads/chaptarr-audiobooks 2775 root ${constants.mediaGroup.name} -"
       "d /data/photos 0750 immich immich -"
       "d /data/obsidian 0775 nginx nginx -"
-      "d /data/tdarr_cache 0755 tdarr tdarr -"
       "d /data/kobo 0755 syncthing syncthing -"
     ];
 
@@ -121,9 +120,6 @@ in {
           ${setfacl} -R -m u:qbittorrent:rwx /data/media/downloads
           ${setfacl} -R -d -m u:qbittorrent:rwx /data/media/downloads
 
-          ${setfacl} -R -m u:tdarr:rwx /data/media/movies /data/media/tv
-          ${setfacl} -R -d -m u:tdarr:rwx /data/media/movies /data/media/tv
-
           ${setfacl} -R -m u:unpackerr:rwx /data/media/downloads
           ${setfacl} -R -d -m u:unpackerr:rwx /data/media/downloads
 
@@ -149,8 +145,6 @@ in {
           else
             echo "/data/kobo not yet created, skipping (will be set on next run)"
           fi
-
-          chown -R tdarr:tdarr /var/lib/tdarr 2>/dev/null || true
 
           echo "ACL setup complete."
         '';
