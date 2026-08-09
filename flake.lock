@@ -52,11 +52,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1771227633,
-        "narHash": "sha256-uUZMqpQ+Hv4CzwWSZeLpdPEth0W2+d0MlnZb073XjwY=",
+        "lastModified": 1786239296,
+        "narHash": "sha256-5738M/1Lzq7HrahSjyLnhKFieiVW4M1pRtyVQM0vaSQ=",
         "owner": "YayaADev",
         "repo": "nixos-friendlyelec-cm3588",
-        "rev": "687a43f7a8961d7929e82494cfeb55c031638192",
+        "rev": "8dabbf415f727bdfad80c872878795b03794f504",
         "type": "github"
       },
       "original": {
