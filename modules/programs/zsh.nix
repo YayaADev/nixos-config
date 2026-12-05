@@ -163,7 +163,9 @@
     ripgrep
     fzf
     zoxide
-    atuin
+    # atuin tests start real shells and an editor. They fail in the Nix
+    # sandbox on this box and on the builder, so skip only the tests.
+    (atuin.overrideAttrs {doCheck = false;})
     starship
   ];
 }

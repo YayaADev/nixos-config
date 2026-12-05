@@ -23,7 +23,7 @@ in {
 
     volumes = [
       "/var/lib/koinsight:/app/data"
-      "/data/boox-koreader-settings/statistics.sqlite3:/app/data/statistics.sqlite3:ro"
+      "/data/boox-koreader-data/settings/statistics.sqlite3:/app/data/statistics.sqlite3:ro"
     ];
 
     extraOptions = [

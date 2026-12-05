@@ -18,6 +18,17 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    playit-nixos-module = {
+      url = "github:pedorich-n/playit-nixos-module";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Up-to-date Minecraft server packages (every Paper build, correct JDK).
+    nix-minecraft = {
+      url = "github:Infinidoge/nix-minecraft";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs @ {
@@ -26,6 +37,7 @@
     friendlyelecCM3588,
     agenix,
     treefmt-nix,
+    playit-nixos-module,
     ...
   }: let
     targetSystem = "aarch64-linux";
@@ -69,6 +81,7 @@
         ./configuration.nix
         ./hardware-configuration.nix
         agenix.nixosModules.age
+        playit-nixos-module.nixosModules.default
       ];
     };
 

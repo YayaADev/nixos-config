@@ -9,7 +9,7 @@ Self-hosted media and services infrastructure on FriendlyElec CM3588+ with Podma
 - **Media Management**: Complete *arr stack (Sonarr, Radarr, Chaptarr, Prowlarr, Bazarr) + Jellyfin media server
 - **Request Management**: Jellyseerr (TV/movies)
 - **Network Services**: DNS filtering (AdGuard), reverse proxy (Nginx), VPN (Tailscale, Cloudflare)
-- **Storage**: Btrfs RAID1 across 3 NVMe SSDs (~3.6TB usable)
+- **Storage**: Btrfs RAID1 across 4 NVMe devices (3×1.82 TiB + 1×3.64 TiB; 9.10 TiB raw; about 4.55 TiB usable)
 - **Containerization**: Podman infrastructure with auto-update timers
 - **Photo Management**: Immich with AI features
 - **File Sharing**: Samba file server
@@ -40,7 +40,6 @@ Self-hosted media and services infrastructure on FriendlyElec CM3588+ with Podma
 | Service | Port | Internal URL | Purpose | Type |
 |---------|------|--------------|---------|------|
 | **Immich** | 3001 | `immich.home` | Photo management with AI | Podman |
-| **Tdarr** | 8265 | `tdarr.home` | Media transcoding (GPU-accelerated) | Podman |
 | **Unpackerr** | - | - | Archive extraction & import automation | Podman |
 | **Gluetun** | 8000 | - | VPN tunnel (ProtonVPN) for qBittorrent | Podman |
 | **WebDAV** | 8080 | `webdav.home` | Obsidian sync (HTTP Basic Auth, HTTPS via Cloudflare) | Native |
@@ -48,29 +47,28 @@ Self-hosted media and services infrastructure on FriendlyElec CM3588+ with Podma
 | **Samba** | 445 | - | SMB file sharing | Native |
 | **KoInsight** | 3002 | `koinsight.home` | KOReader reading stats + kosync position-sync server | Podman |
 | **KoShelf** | 3003 | `koshelf.home` | KOReader highlights/annotations dashboard | Podman |
-| **Syncthing** | 8384 | `syncthing.home` | Kobo ↔ NAS file sync (books + .sdr sidecars) | Native |
+| **Syncthing** | 8384 | `syncthing.home` | Boox ↔ NAS file sync (books + .sdr sidecars) | Native |
 
 ### Network & Security
 - **Tailscale**: VPN with subnet routing and exit node
 - **Cloudflare Tunnel**: Secure external access to Jellyfin, Jellyseerr, and WebDAV
 - **qBittorrent**: ProtonVPN via Gluetun with automatic port forwarding
-- **Podman Timers**:
-  - Monday 02:00: Auto-update container images
-  - Tuesday 02:00: Restart updated containers
-  - Wednesday 03:00: Verify/refresh storage ACLs
+- **Systemd Timers**:
+  - Monday 02:00: Podman auto-update
+  - Daily 05:30: qBittorrent maintenance (`qbit-manage`) — noHL tagging, orphan removal, share limits
   - Sunday 03:00: Prune unused Podman networks
 
 ## Storage Configuration
 
 ### Hardware
-- **3× NVMe SSDs** (2× 1.8TB + 1× 3.6TB) in Btrfs RAID1 = ~3.6TB usable
-- **56GB eMMC** for OS and service state (`/`, `/var/lib/`)
-- **All data** on SSDs: `/data` and its subvolumes
+- **4× NVMe devices** (3× 1.82 TiB + 1× 3.64 TiB; 9.10 TiB raw) in Btrfs RAID1 = about 4.55 TiB usable
+- **eMMC** for OS (`/` and `/boot`)
+- **Btrfs NVMe pool** for data and service state: `/data` and `/var/lib` (`var-lib` subvolume)
 
 ### Btrfs Subvolumes & Compression
 | Mount | Subvolume | Compression | Contents |
 |-------|-----------|-------------|----------|
-| `/data` | `/` | `zstd:3` | Root, torrents staging |
+| `/var/lib` | `var-lib` | — | Service state |
 | `/data/media` | `media` | `zstd:3` | Movies, TV, books, audiobooks |
 | `/data/media/downloads` | (same as media) | `zstd:3` | Torrent/request staging |
 | `/data/photos` | `photos` | `zstd:3` | Immich photos & RAW files |
@@ -87,12 +85,22 @@ Self-hosted media and services infrastructure on FriendlyElec CM3588+ with Podma
   chaptarr-audiobooks/ # qBittorrent staging → Chaptarr hardlinks to /data/media/audiobooks
 ```
 
+### Ebook Acquisition & Boox Delivery
+1. Add the book in Chaptarr at `chaptarr.home`. Its `E-Book` profile allows EPUB only.
+2. Chaptarr searches via Prowlarr and sends the grab to qBittorrent.
+3. Chaptarr imports the ebook into `/data/media/books`.
+4. `export-boox-books` mirrors EPUB files into `/data/reader-library/inbox` every five minutes.
+5. Syncthing sends the single `Books` folder to `/sdcard/Books` on the Boox.
+6. KOReader `.sdr` progress sidecars sync back from the device into the same folder.
+
+The reader library preserves existing `code` and `prose` folders and KOReader `.sdr` sidecars. Chaptarr owns the canonical acquisition library; its files appear under `inbox`. The separate server source protects Chaptarr data from device changes.
+
 ### Automatic Maintenance
 - **Monthly Btrfs scrub** (via `btrfs-scrub` service)
-- **Weekly ACL refresh** (Wednesday 03:00 — `setup-media-acls` timer)
+- **Storage ACLs** (`setup-media-acls`, boot only, no timer) — inheritance handles new files, so it runs at boot and on demand after adding a service with a fixed container UID
 - **Weekly garbage collection** for Nix store (`nix-gc` alias)
-- **Weekly Podman cleanup** (Sunday 03:00 — prunes unused networks & containers)
-- **Weekly container updates** (Monday/Tuesday cycle)
+- **Weekly Podman network cleanup** (Sunday 03:00 — prunes unused networks)
+- **Weekly container updates** (Monday 02:00 — Podman auto-update)
 - **Automatic compression** via Btrfs zstd:3
 
 ## Security Features
@@ -102,8 +110,6 @@ Self-hosted media and services infrastructure on FriendlyElec CM3588+ with Podma
 - **ACL-Based Permissions**: Fine-grained file access via Linux ACLs
   - Media group (GID 980) for most services
   - Per-service ACLs for containerized apps without proper group membership
-  - Tdarr: GPU device access via udev rules
-- **SSH Keys**: Password authentication disabled
 - **Secrets Management**: Encrypted with agenix
 
 ### External Access
@@ -177,6 +183,6 @@ Select services exposed via HTTPS at `*.peakmalephysique.dev`:
 
 ### Backup Strategy
 - **Configuration**: Git repository (this repo)
-- **Media**: Hopefully RAID1 across 3 drives is good
+- **Media**: Hopefully RAID1 across 4 drives is good
 - **Database**: Service-specific backup solutions
 - **Snapshots**: Btrfs snapshots (should prolly use this)

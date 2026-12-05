@@ -175,7 +175,14 @@
     syncthing = {
       port = 8384;
       hostname = "syncthing.home";
-      description = "Syncthing File Sync (Kobo ↔ NAS)";
+      description = "Syncthing File Sync (Boox ↔ NAS)";
+      systemUser = false;
+    };
+    # No hostname: raw TCP game protocol, not proxied by nginx.
+    # The NixOS module creates its own `minecraft` user.
+    minecraft = {
+      port = 25565;
+      description = "Minecraft Java Server (PaperMC)";
       systemUser = false;
     };
   };

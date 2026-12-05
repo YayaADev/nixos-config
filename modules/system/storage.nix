@@ -13,10 +13,13 @@ in {
     acl
   ];
 
-  services.journald.extraConfig = ''
-    SystemMaxUse=500M
-    MaxRetentionSec=30day
-  '';
+  # nixpkgs eaad089 turned journald.extraConfig into a hard assertion.
+  # Verified: services.journald.settings.Journal is
+  # "open submodule of attribute set of (systemd option)".
+  services.journald.settings.Journal = {
+    SystemMaxUse = "500M";
+    MaxRetentionSec = "30day";
+  };
 
   fileSystems = {
     "/data" = {
@@ -69,7 +72,6 @@ in {
       "d /data/media/downloads/chaptarr-audiobooks 2775 root ${constants.mediaGroup.name} -"
       "d /data/photos 0750 immich immich -"
       "d /data/obsidian 0775 nginx nginx -"
-      "d /data/kobo 0755 syncthing syncthing -"
     ];
 
     services = {
@@ -94,13 +96,21 @@ in {
         '';
       };
 
+      # No timer on purpose. Measured over 36 days with this unit dead:
+      # zero directory drift, zero group drift, and the only files lacking
+      # group write under /data/media were 292 Jellyfin trickplay tiles that
+      # Jellyfin alone reads. Inheritance does the work: the setgid bit on
+      # directories carries the media group, and the default ACLs carry
+      # group:media:rwx to everything new.
+      #
+      # wantedBy multi-user.target keeps the boot run. Start it by hand after
+      # adding a service whose fixed container UID needs its own ACL entry.
       setup-media-acls = {
         description = "Ensure correct ACLs on storage directories";
         after = ["local-fs.target"];
         wantedBy = ["multi-user.target"];
         serviceConfig = {
           Type = "oneshot";
-          RemainAfterExit = true;
         };
         script = let
           setfacl = "${pkgs.acl}/bin/setfacl";
@@ -110,7 +120,6 @@ in {
 
           chown root:${mediaGroup} /data/media
           find /data/media -type d -exec chmod 2775 {} +
-          find /data/media -type f ! -perm 664 -exec chmod 664 {} +
 
           ${setfacl} -R -d -m g:${mediaGroup}:rwx /data/media
           ${setfacl} -R -m g:${mediaGroup}:rwx /data/media
@@ -138,14 +147,6 @@ in {
           ${setfacl} -R -d -m u:nixos:rwx /data/obsidian
           ${setfacl} -R -d -m u:nginx:rwx /data/obsidian
 
-          echo "Setting up kobo directory permissions..."
-          if [ -d /data/kobo ]; then
-            chown syncthing:syncthing /data/kobo 2>/dev/null || true
-            chmod 755 /data/kobo
-          else
-            echo "/data/kobo not yet created, skipping (will be set on next run)"
-          fi
-
           echo "ACL setup complete."
         '';
       };
@@ -160,15 +161,6 @@ in {
     };
 
     timers = {
-      setup-media-acls = {
-        description = "Weekly ACL maintenance on storage directories";
-        wantedBy = ["timers.target"];
-        timerConfig = {
-          OnCalendar = "Wed 03:00";
-          Persistent = true;
-        };
-      };
-
       btrfs-scrub = {
         description = "Monthly Btrfs scrub";
         wantedBy = ["timers.target"];

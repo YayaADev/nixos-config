@@ -139,7 +139,7 @@ in {
 
 | Mount | Subvolume | Notes |
 |-------|-----------|-------|
-| `/data` | `subvol=/` | Root; kobo, tdarr_cache |
+| `/data` | `subvol=/` | Root; reader-library, boox-koreader-data, snapshots |
 | `/data/media` | `subvol=media` | Video + downloads — hardlinks work here |
 | `/data/photos` | `subvol=photos` | Immich |
 | `/data/obsidian` | `subvol=obsidian` | WebDAV notes |

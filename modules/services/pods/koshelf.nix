@@ -24,8 +24,8 @@ in {
 
     volumes = [
       "/var/lib/koshelf:/data"
-      "/data/kobo:/books:ro"
-      "/data/kobo/.adds/koreader/settings:/settings:ro"
+      "/data/reader-library:/books:ro"
+      "/data/boox-koreader-data/settings:/settings:ro"
     ];
 
     extraOptions = [

@@ -22,5 +22,14 @@ in {
       group = "nginx";
       mode = "0400";
     };
+
+    # playitd runs as a DynamicUser and reads this via systemd LoadCredential,
+    # so root-only is correct.
+    playit-secret = {
+      file = "${secretsDir}/playit-secret.age";
+      owner = "root";
+      group = "root";
+      mode = "0400";
+    };
   };
 }

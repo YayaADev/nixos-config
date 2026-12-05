@@ -77,6 +77,9 @@ curl -sf --connect-timeout 3 http://127.0.0.1:3003/predict >/dev/null 2>&1; ml_r
 resp=$(curl -sf http://localhost:13378/healthcheck 2>/dev/null || true)
 [[ "$resp" == *'OK'* ]] && ok "Audiobookshelf healthy" || ko "Audiobookshelf healthy"
 
+code=$(curl -sf -o /dev/null -w '%{http_code}' http://localhost:5056/api/v1/status/ready 2>/dev/null || true)
+[[ "$code" == "204" ]] && ok "SeerrNG ready" || ko "SeerrNG ready (HTTP ${code:-timeout})"
+
 resp=$(curl -sf http://localhost:8191/health 2>/dev/null || true)
 [[ "$resp" == *'"ok"'* ]] && ok "FlareSolverr healthy" || ko "FlareSolverr healthy"
 
@@ -113,11 +116,9 @@ sudo podman exec qbittorrent-nox sh -c 'touch /data/media/downloads/.smoke && rm
 sudo podman exec chaptarr sh -c 'touch /data/media/books/.smoke && rm /data/media/books/.smoke' 2>/dev/null \
   && ok "Chaptarr writes /data/media/books" || ko "Chaptarr writes /data/media/books"
 
-sudo podman exec tdarr ls /media/movies >/dev/null 2>&1 \
-  && ok "Tdarr reads /media/movies" || ko "Tdarr reads /media/movies"
+test -f "/data/reader-library/inbox/Charles Taylor/A Secular Age/A secular age - Charles Taylor.epub" \
+  && ok "Chaptarr ebook exported to reader library" || ko "Chaptarr ebook exported to reader library"
 
-sudo podman exec tdarr test -e /dev/dri/renderD128 2>/dev/null \
-  && ok "Tdarr has /dev/dri/renderD128" || ko "Tdarr has /dev/dri/renderD128"
 
 sudo podman exec koshelf ls /books >/dev/null 2>&1 \
   && ok "KoShelf reads /books" || ko "KoShelf reads /books"
@@ -128,8 +129,8 @@ sudo podman exec koinsight ls /app/data >/dev/null 2>&1 \
 sudo -u immich sh -c 'touch /data/photos/.smoke && rm /data/photos/.smoke' 2>/dev/null \
   && ok "Immich writes /data/photos" || ko "Immich writes /data/photos"
 
-sudo -u syncthing sh -c 'touch /data/kobo/.smoke && rm /data/kobo/.smoke' 2>/dev/null \
-  && ok "Syncthing writes /data/kobo" || ko "Syncthing writes /data/kobo"
+sudo -u syncthing sh -c 'touch /data/reader-library/.smoke && rm /data/reader-library/.smoke' 2>/dev/null \
+  && ok "Syncthing writes /data/reader-library" || ko "Syncthing writes /data/reader-library"
 
 echo ""
 # ============================================================
@@ -152,7 +153,7 @@ echo ""
 echo "## 7. Nginx Reverse Proxy"
 echo ""
 
-for host in sonarr.home radarr.home prowlarr.home immich.home jellyseerr.home adguard.home syncthing.home koshelf.home koinsight.home; do
+for host in sonarr.home radarr.home prowlarr.home immich.home jellyseerr.home books.home adguard.home syncthing.home koshelf.home koinsight.home; do
   code=$(curl -sf -o /dev/null -w '%{http_code}' --connect-timeout 3 "http://$host" 2>/dev/null || true)
   if [[ -n "$code" && "$code" -ge 200 && "$code" -lt 400 ]]; then
     ok "$host HTTP $code"
@@ -185,7 +186,7 @@ echo ""
 echo "## 10. Cloudflare Tunnel"
 echo ""
 
-systemctl is-active cloudflared >/dev/null 2>&1 && ok "Cloudflared active" || wo "Cloudflared inactive"
+systemctl is-active 'cloudflared-tunnel-*.service' >/dev/null 2>&1 && ok "Cloudflared tunnel active" || wo "Cloudflared tunnel inactive"
 
 resp=$(curl -sf --connect-timeout 10 https://jellyfin.peakmalephysique.dev/health 2>/dev/null || true)
 [[ "$resp" == *'Healthy'* ]] && ok "Jellyfin via tunnel" || wo "Tunnel inconclusive"
@@ -229,8 +230,9 @@ echo ""
 echo "## 14. System Health"
 echo ""
 
-failed_units=$(systemctl --failed --no-legend 2>/dev/null | grep -cv 'recyclarr\|cloudflared\|mam-dynamic\|nixos-upgrade\|health-check' || true)
+failed_units=$(systemctl --failed --no-legend 2>/dev/null | grep -cv 'mam-dynamic' || true)
 [ "$failed_units" -eq 0 ] && ok "No unexpected failed units" || ko "$failed_units unexpected failed unit(s)"
+systemctl is-active export-boox-books.timer >/dev/null 2>&1 && ok "export-boox-books timer" || ko "export-boox-books timer"
 
 systemctl is-active podman-auto-update.timer >/dev/null 2>&1 && ok "podman-auto-update timer" || ko "podman-auto-update timer"
 systemctl is-active setup-media-acls.timer >/dev/null 2>&1 && ok "setup-media-acls timer" || ko "setup-media-acls timer"

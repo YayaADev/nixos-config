@@ -12,7 +12,7 @@ in {
   ];
 
   virtualisation.oci-containers.containers.chaptarr = {
-    image = "docker.io/robertlordhood/chaptarr:latest";
+    image = "docker.io/chaptarr/chaptarr:0.9.936";
     autoStart = true;
 
     environment = {
@@ -24,6 +24,7 @@ in {
     volumes = [
       "/var/lib/chaptarr/config:/config"
       "/data/media:/data/media"
+      "/data/media/books:/books"
     ];
 
     extraOptions = [

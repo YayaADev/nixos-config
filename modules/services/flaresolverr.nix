@@ -1,8 +1,4 @@
-{
-  serviceHelpers,
-  constants,
-  ...
-}: let
+{constants, ...}: let
   serviceConfig = constants.services.flaresolverr;
 in {
   services.flaresolverr = {
@@ -11,14 +7,14 @@ in {
     inherit (serviceConfig) port;
   };
 
-  systemd.services.flaresolverr = {
-    serviceConfig = {
-      User = "flaresolverr";
-      Group = "flaresolverr";
-      RuntimeDirectory = "flaresolverr";
-      StateDirectory = "flaresolverr";
-    };
+  systemd.services.flaresolverr.serviceConfig = {
+    User = "flaresolverr";
+    Group = "flaresolverr";
+    RuntimeDirectory = "flaresolverr";
+    StateDirectory = "flaresolverr";
   };
 
-  systemd.tmpfiles.rules = serviceHelpers.createServiceDirectories "flaresolverr" serviceConfig;
+  # No tmpfiles rule for /var/lib/flaresolverr, same reason as prowlarr:
+  # DynamicUser=yes plus StateDirectory makes it a symlink to
+  # /var/lib/private/flaresolverr, which systemd creates and owns.
 }

@@ -9,113 +9,181 @@
 
   qbtUser = "qbittorrent";
   qbtGroup = "qbittorrent";
+
+  # Gluetun control server auth. The API key is generated on the host at first
+  # start and never enters the Nix store or this repository.
+  gluetunAuthDir = "/var/lib/gluetun/auth";
+  gluetunHeaderFile = "${gluetunAuthDir}/api-header";
 in {
   virtualisation.podman.enable = true;
 
   systemd = {
     tmpfiles.rules = [
       "d /var/lib/gluetun 0750 root root -"
+      "d ${gluetunAuthDir} 0700 root root -"
       "d /var/lib/${qbtUser} 0750 ${qbtUser} ${qbtGroup} -"
       "d /var/lib/${qbtUser}/qBittorrent 0750 ${qbtUser} ${qbtGroup} -"
       "d /var/lib/${qbtUser}/qBittorrent/config 0750 ${qbtUser} ${qbtGroup} -"
     ];
 
-    services.mam-dynamic-seedbox = {
-      description = "Register MAM Dynamic Seedbox IP via VPN tunnel";
-      after = ["podman-gluetun.service"];
-      wants = ["podman-gluetun.service"];
-      serviceConfig = {
-        Type = "oneshot";
-      };
-      script = ''
-        echo "Waiting for Gluetun to be ready..."
-        timeout=120
-        while [ $timeout -gt 0 ]; do
-          if ${pkgs.curl}/bin/curl -sf --connect-timeout 5 http://localhost:8000/v1/openvpn/status >/dev/null 2>&1; then
-            break
+    services = {
+      # Gluetun v3.39.1 and later deny every control server route by default.
+      # This unit creates one API key that may only read the OpenVPN status.
+      gluetun-auth-init = {
+        description = "Create Gluetun control server API key and auth config";
+        wantedBy = ["multi-user.target"];
+        before = ["podman-gluetun.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          set -eu
+          umask 077
+          dir=${gluetunAuthDir}
+          if [ ! -s "$dir/api-key" ]; then
+            ${pkgs.openssl}/bin/openssl rand -hex 24 > "$dir/api-key"
           fi
-          sleep 2
-          timeout=$((timeout - 2))
-        done
-        [ $timeout -le 0 ] && echo "Gluetun not ready, skipping MAM seedbox update" && exit 1
+          key=$(cat "$dir/api-key")
+          printf 'X-API-Key: %s\n' "$key" > "${gluetunHeaderFile}"
+          cat > "$dir/config.toml" <<EOF
+          [[roles]]
+          name = "status-readonly"
+          routes = ["GET /v1/vpn/status"]
+          auth = "apikey"
+          apikey = "$key"
+          EOF
+        '';
+      };
 
-        echo "Registering MAM Dynamic Seedbox IP..."
-        result=$(${pkgs.podman}/bin/podman exec gluetun \
-          wget --quiet -O- \
-          --header="Cookie: mam_id=${envVars.mam.vpnSessionId}" \
-          https://t.myanonamouse.net/json/dynamicSeedbox.php 2>&1)
-        echo "MAM response: $result"
-      '';
+      podman-gluetun = {
+        requires = ["gluetun-auth-init.service"];
+        after = ["gluetun-auth-init.service"];
+      };
+
+      mam-dynamic-seedbox = {
+        description = "Register MAM Dynamic Seedbox IP via VPN tunnel";
+        after = ["podman-gluetun.service"];
+        wants = ["podman-gluetun.service"];
+        serviceConfig = {
+          Type = "oneshot";
+        };
+        script = ''
+          echo "Waiting for Gluetun to be ready..."
+          timeout=120
+          while [ $timeout -gt 0 ]; do
+            if ${pkgs.curl}/bin/curl -sf --connect-timeout 5 --header @${gluetunHeaderFile} http://127.0.0.1:8000/v1/vpn/status >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+            timeout=$((timeout - 2))
+          done
+          [ $timeout -le 0 ] && echo "Gluetun not ready, skipping MAM seedbox update" && exit 1
+
+          echo "Registering MAM Dynamic Seedbox IP..."
+          response=$(${pkgs.podman}/bin/podman exec gluetun \
+            wget --quiet --content-on-error -O- \
+            --header="Cookie: mam_id=${envVars.mam.vpnSessionId}" \
+            https://t.myanonamouse.net/json/dynamicSeedbox.php 2>&1) || true
+          echo "MAM response: $response"
+
+          if ! echo "$response" | ${pkgs.gnugrep}/bin/grep -q '"Success":true'; then
+            echo "MAM dynamic seedbox update FAILED"
+            exit 1
+          fi
+          echo "MAM dynamic seedbox update succeeded"
+        '';
+      };
+
+      qbittorrent-health-check = {
+        description = "qBittorrent-nox and Gluetun health check";
+        after = [
+          "podman-gluetun.service"
+          "podman-qbittorrent-nox.service"
+        ];
+        wants = [
+          "podman-gluetun.service"
+          "podman-qbittorrent-nox.service"
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          DynamicUser = true;
+          RuntimeDirectory = "qbittorrent-health-check";
+          RuntimeDirectoryMode = "0700";
+          LoadCredential = "gluetun-api-header:${gluetunHeaderFile}";
+        };
+        script = ''
+          echo "Checking Gluetun VPN..."
+          timeout=120
+          while [ $timeout -gt 0 ]; do
+            if ${pkgs.curl}/bin/curl -sf --connect-timeout 5 --header "@$CREDENTIALS_DIRECTORY/gluetun-api-header" http://127.0.0.1:8000/v1/vpn/status >/dev/null 2>&1; then
+              echo "Gluetun is healthy"
+              break
+            fi
+            sleep 2
+            timeout=$((timeout - 2))
+          done
+          [ $timeout -le 0 ] && echo "Gluetun timeout" && exit 1
+
+          echo "Checking qBittorrent-nox WebUI..."
+          cookieJar="$RUNTIME_DIRECTORY/cookies"
+          trap 'rm -f "$cookieJar"' EXIT
+
+          loginStatus=$(${pkgs.curl}/bin/curl --silent --show-error \
+            --output /dev/null --write-out '%{http_code}' \
+            --cookie-jar "$cookieJar" \
+            --header 'Referer: http://127.0.0.1:${toString serviceConfig.port}' \
+            --data-urlencode 'username=${envVars.qbittorrent.username}' \
+            --data-urlencode 'password=${envVars.qbittorrent.password}' \
+            http://127.0.0.1:${toString serviceConfig.port}/api/v2/auth/login)
+          if [ "$loginStatus" != 200 ]; then
+            echo "qBittorrent-nox authentication failed (HTTP $loginStatus)"
+            exit 1
+          fi
+
+          version=$(${pkgs.curl}/bin/curl --silent --show-error --fail \
+            --cookie "$cookieJar" \
+            --header 'Referer: http://127.0.0.1:${toString serviceConfig.port}' \
+            http://127.0.0.1:${toString serviceConfig.port}/api/v2/app/version) || {
+            echo "qBittorrent-nox API check failed"
+            exit 1
+          }
+          [ -n "$version" ] || { echo "qBittorrent-nox returned an empty version"; exit 1; }
+          echo "qBittorrent-nox is healthy ($version)"
+
+          echo "Both Gluetun and qBittorrent-nox are healthy"
+        '';
+      };
     };
 
-    services.qbittorrent-health-check = {
-      description = "qBittorrent-nox and Gluetun health check";
-      after = [
-        "podman-gluetun.service"
-        "podman-qbittorrent-nox.service"
-      ];
-      wants = [
-        "podman-gluetun.service"
-        "podman-qbittorrent-nox.service"
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        User = "nobody";
-        Group = "nogroup";
+    timers = {
+      mam-dynamic-seedbox = {
+        description = "Periodic MAM Dynamic Seedbox IP refresh";
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "5min";
+          OnUnitActiveSec = "70min";
+          Unit = "mam-dynamic-seedbox.service";
+        };
       };
-      script = ''
-        echo "Checking Gluetun VPN..."
-        timeout=120
-        while [ $timeout -gt 0 ]; do
-          if ${pkgs.curl}/bin/curl -sf --connect-timeout 5 http://localhost:8000/v1/openvpn/status >/dev/null 2>&1; then
-            echo "Gluetun is healthy"
-            break
-          fi
-          sleep 2
-          timeout=$((timeout - 2))
-        done
-        [ $timeout -le 0 ] && echo "Gluetun timeout" && exit 1
 
-        echo "Checking qBittorrent-nox WebUI..."
-        timeout=60
-        while [ $timeout -gt 0 ]; do
-          if ${pkgs.curl}/bin/curl -sf --connect-timeout 5 http://localhost:${toString serviceConfig.port}/api/v2/app/version >/dev/null 2>&1; then
-            echo "qBittorrent-nox is healthy"
-            break
-          fi
-          sleep 2
-          timeout=$((timeout - 2))
-        done
-        [ $timeout -le 0 ] && echo "qBittorrent-nox timeout" && exit 1
-
-        echo "Both Gluetun and qBittorrent-nox are healthy"
-      '';
-    };
-
-    timers.mam-dynamic-seedbox = {
-      description = "Periodic MAM Dynamic Seedbox IP refresh";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "5min";
-        OnUnitActiveSec = "45min";
-        Unit = "mam-dynamic-seedbox.service";
-      };
-    };
-
-    timers.qbittorrent-health-check = {
-      description = "Periodic health check for qBittorrent stack";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnBootSec = "10min";
-        OnUnitActiveSec = "30min";
-        Unit = "qbittorrent-health-check.service";
+      qbittorrent-health-check = {
+        description = "Periodic health check for qBittorrent stack";
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "10min";
+          OnUnitActiveSec = "30min";
+          Unit = "qbittorrent-health-check.service";
+        };
       };
     };
   };
 
   virtualisation.oci-containers.containers = {
     gluetun = {
-      image = "qmcgaw/gluetun:latest";
+      image = "docker.io/qmcgaw/gluetun:latest";
+      # Weekly podman-auto-update pulls new images only for labelled containers.
+      labels = {"io.containers.autoupdate" = "registry";};
       autoStart = true;
       extraOptions = [
         "--cap-add=NET_ADMIN"
@@ -173,12 +241,14 @@ in {
 
       ports = [
         "${toString serviceConfig.port}:${toString serviceConfig.port}/tcp"
-        "8000:8000/tcp"
+        # Control server: host only. Only host scripts call it.
+        "127.0.0.1:8000:8000/tcp"
       ];
     };
 
     qbittorrent-nox = {
-      image = "qbittorrentofficial/qbittorrent-nox:latest";
+      image = "docker.io/qbittorrentofficial/qbittorrent-nox:latest";
+      labels = {"io.containers.autoupdate" = "registry";};
       autoStart = true;
       dependsOn = ["gluetun"];
       extraOptions = [
