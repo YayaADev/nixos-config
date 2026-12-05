@@ -136,7 +136,9 @@ in {
             --data-urlencode 'username=${envVars.qbittorrent.username}' \
             --data-urlencode 'password=${envVars.qbittorrent.password}' \
             http://127.0.0.1:${toString serviceConfig.port}/api/v2/auth/login)
-          if [ "$loginStatus" != 200 ]; then
+          # qBittorrent 5.x answers a good login with 204 (older versions: 200).
+          # A wrong password gives 401.
+          if [ "$loginStatus" != 200 ] && [ "$loginStatus" != 204 ]; then
             echo "qBittorrent-nox authentication failed (HTTP $loginStatus)"
             exit 1
           fi
