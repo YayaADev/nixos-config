@@ -22,7 +22,9 @@ commands:
   rem_orphaned: true
   tag_nohardlinks: true
   share_limits: true
-  skip_qb_version_check: false
+  # qbit-manage 4.14.0 supports qBittorrent v5.3.0 or lower. We run v5.3.1, a
+  # patch release. Set back to false when a qbit-manage release supports it.
+  skip_qb_version_check: true
   skip_cleanup: false
 
 qbt:
