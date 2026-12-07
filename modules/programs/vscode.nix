@@ -57,4 +57,54 @@
     };
     wantedBy = ["default.target"];
   };
+
+  # VS Code downloads a server (about 630M) per client release. Its own
+  # 5-entry LRU fails in practice (microsoft/vscode#246885): 8 servers held
+  # 4.4G on 2026-12-04. The official `code tunnel prune` reported success
+  # here but deleted nothing, so this does what community scripts do: keep
+  # the 2 newest servers in lru.json order, keep any server a process uses,
+  # and delete the rest.
+  systemd.services.prune-vscode-server = {
+    description = "Delete old VS Code server versions";
+    path = with pkgs; [coreutils jq procps];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "nixos";
+    };
+    script = ''
+      set -euo pipefail
+      servers=/home/nixos/.vscode-server/cli/servers
+      keep=2
+      [ -d "$servers" ] || exit 0
+
+      # lru.json lists server names, most recently used first.
+      kept=()
+      if [ -f "$servers/lru.json" ]; then
+        while IFS= read -r name; do
+          [ "''${#kept[@]}" -lt "$keep" ] || break
+          if [ -d "$servers/$name" ]; then kept+=("$name"); fi
+        done < <(jq -r '.[]' "$servers/lru.json")
+      fi
+
+      for dir in "$servers"/Stable-*; do
+        [ -d "$dir" ] || continue
+        name=''${dir##*/}
+        if [[ " ''${kept[*]} " == *" $name "* ]]; then
+          echo "keep (recent): $name"
+        elif pgrep -u nixos -f -- "$dir/" >/dev/null; then
+          echo "keep (in use): $name"
+        else
+          echo "remove: $name"
+          rm -rf -- "$dir"
+        fi
+      done
+    '';
+  };
+  systemd.timers.prune-vscode-server = {
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnCalendar = "weekly";
+      Persistent = true;
+    };
+  };
 }

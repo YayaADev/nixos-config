@@ -75,7 +75,17 @@ in {
       # Without this, the box downloads every input to its own small eMMC
       # first, then copies it to the builder.
       builders-use-substitutes = true;
+      # Local build trees (TMPDIR /build) go to the NVMe, not the eMMC.
+      # A killed local build on 2026-12-04 left 2.1G in the default
+      # /nix/var/nix/builds and took the eMMC to 98%. Outputs still land in
+      # /nix/store. The tmpfiles rule below replaces upstream's 7-day cleanup,
+      # which only covers the default path.
+      build-dir = "/var/lib/nix-builds";
     };
+
+    # Hardlinks identical files in /nix/store from a timer at idle priority.
+    # Preferred over auto-optimise-store, which slows every build.
+    optimise.automatic = true;
 
     gc = {
       automatic = true;
@@ -118,8 +128,25 @@ in {
       "0"
     ];
     dates = "04:00";
-    allowReboot = false;
+    # /run/booted-system is a GC root, so without a reboot every closure
+    # since boot stays on the eMMC (10.4G after 33 days). allowReboot runs
+    # `nixos-rebuild boot` and reboots when the kernel, kernel-modules, or
+    # initrd store paths differ from the booted system. A nixpkgs bump
+    # rebuilds the initrd, so this covers normal updates even with a pinned
+    # kernel. Outside the window it neither switches nor reboots, and retries
+    # on the next run.
+    allowReboot = true;
+    rebootWindow = {
+      lower = "03:30";
+      upper = "05:30";
+    };
     # Flake systems ignore --upgrade. This stops the module from adding it.
     upgrade = false;
   };
+
+  systemd.tmpfiles.rules = [
+    # Same rule upstream Nix ships for /nix/var/nix/builds. Nix does not
+    # remove the tree of a killed build. Mode 0755: Nix needs o+x here.
+    "d /var/lib/nix-builds 0755 root root 7d -"
+  ];
 }
