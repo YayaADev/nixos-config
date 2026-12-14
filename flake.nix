@@ -9,6 +9,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Kernel-only nixpkgs at a fixed rev, so `nix flake update` never moves it.
+    # Bump the rev on purpose (one 1.5h kernel compile); see modules/system/kernel-pin.nix.
+    nixpkgs-kernel.url = "github:NixOS/nixpkgs/a349d4b3ce421fa2a68b233bf13609665ebf0884";
+
     agenix = {
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs";
