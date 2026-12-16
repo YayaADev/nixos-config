@@ -11,13 +11,6 @@
   configFile = ./qbit-manage-config.yml;
 in {
   systemd = {
-    # Create the state directory early so the env file can be placed before
-    # the first run.
-    tmpfiles.rules = [
-      "d ${stateDir} 0700 root root -"
-      "d ${stateDir}/logs 0700 root root -"
-    ];
-
     services.qbit-manage = {
       description = "qBittorrent maintenance: lost hardlinks, orphans, share limits";
       after = [
@@ -31,8 +24,9 @@ in {
 
       serviceConfig = {
         Type = "oneshot";
-        # No RemainAfterExit. That flag is what stopped setup-media-acls.timer
-        # from ever firing again.
+        # No RemainAfterExit: it stops the timer from firing again.
+        StateDirectory = "qbit-manage";
+        StateDirectoryMode = "0700";
         WorkingDirectory = stateDir;
         # QBIT_USER and QBIT_PASS for the `!ENV` tags in the config.
         EnvironmentFile = config.age.secrets.qbittorrent-webui.path;

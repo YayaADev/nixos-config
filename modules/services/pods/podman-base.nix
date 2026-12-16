@@ -14,23 +14,11 @@
     oci-containers.backend = "podman";
   };
 
+  # Podman ships podman-auto-update.{service,timer}; enable the timer here.
+  # The "" entry clears the shipped daily schedule, so it runs weekly.
   systemd.timers.podman-auto-update = {
-    description = "Podman auto-update timer";
-    timerConfig = {
-      OnCalendar = "Mon 02:00";
-      Persistent = true;
-    };
     wantedBy = ["timers.target"];
-  };
-
-  systemd.services.podman-auto-update = {
-    description = "Podman auto-update service";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.podman}/bin/podman auto-update --rollback";
-    };
-    after = ["network-online.target"];
-    wants = ["network-online.target"];
+    timerConfig.OnCalendar = ["" "Mon 02:00"];
   };
 
   systemd.timers.podman-network-prune = {

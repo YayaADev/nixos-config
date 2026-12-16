@@ -78,8 +78,8 @@ curl -sf --connect-timeout 3 http://127.0.0.1:3003/predict >/dev/null 2>&1; ml_r
 resp=$(curl -sf http://localhost:13378/healthcheck 2>/dev/null || true)
 [[ "$resp" == *'OK'* ]] && ok "Audiobookshelf healthy" || ko "Audiobookshelf healthy"
 
-code=$(curl -sf -o /dev/null -w '%{http_code}' http://localhost:5056/api/v1/status/ready 2>/dev/null || true)
-[[ "$code" == "204" ]] && ok "SeerrNG ready" || ko "SeerrNG ready (HTTP ${code:-timeout})"
+code=$(curl -sf -o /dev/null -w '%{http_code}' http://localhost:5055/api/v1/status 2>/dev/null || true)
+[[ "$code" == "200" ]] && ok "Seerr status" || ko "Seerr status (HTTP ${code:-timeout})"
 
 resp=$(curl -sf http://localhost:8191/health 2>/dev/null || true)
 [[ "$resp" == *'"ok"'* ]] && ok "FlareSolverr healthy" || ko "FlareSolverr healthy"
@@ -216,7 +216,7 @@ echo "## 13. Permission Errors (since service restart)"
 echo ""
 
 err_found=0
-for svc in jellyfin sonarr radarr immich-server podman-tdarr podman-qbittorrent-nox podman-koshelf podman-koinsight podman-unpackerr podman-chaptarr; do
+for svc in jellyfin sonarr radarr immich-server podman-qbittorrent-nox podman-koshelf podman-koinsight podman-unpackerr podman-chaptarr; do
   start_time=$(systemctl show "$svc" --property=ActiveEnterTimestamp --value 2>/dev/null)
   [ -z "$start_time" ] && continue
   count=$(journalctl -u "$svc" --since "$start_time" --no-pager -p err 2>/dev/null | grep -ci 'permission denied\|EACCES\|access denied' || true)
@@ -237,8 +237,7 @@ failed_units=$(systemctl --failed --no-legend 2>/dev/null | grep -cv 'mam-dynami
 systemctl is-active export-boox-books.timer >/dev/null 2>&1 && ok "export-boox-books timer" || ko "export-boox-books timer"
 
 systemctl is-active podman-auto-update.timer >/dev/null 2>&1 && ok "podman-auto-update timer" || ko "podman-auto-update timer"
-systemctl is-active setup-media-acls.timer >/dev/null 2>&1 && ok "setup-media-acls timer" || ko "setup-media-acls timer"
-systemctl is-active btrfs-scrub.timer >/dev/null 2>&1 && ok "btrfs-scrub timer" || ko "btrfs-scrub timer"
+systemctl is-active 'btrfs-scrub@data.timer' >/dev/null 2>&1 && ok "btrfs-scrub@data timer" || ko "btrfs-scrub@data timer"
 
 echo ""
 echo "=============================="

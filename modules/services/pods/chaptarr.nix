@@ -27,8 +27,8 @@ in {
       "/data/media/books:/books"
     ];
 
+    labels."io.containers.autoupdate" = "registry";
     extraOptions = [
-      "--label=io.containers.autoupdate=registry"
       "--add-host=prowlarr:${hostIP}"
       "--add-host=qbittorrent:${hostIP}"
     ];

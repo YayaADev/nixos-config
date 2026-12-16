@@ -195,8 +195,6 @@ in {
       NODE_ENV = "production";
     };
 
-    extraOptions = [
-      "--label=io.containers.autoupdate=registry"
-    ];
+    labels."io.containers.autoupdate" = "registry";
   };
 }

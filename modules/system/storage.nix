@@ -150,25 +150,12 @@ in {
           echo "ACL setup complete."
         '';
       };
-
-      btrfs-scrub = {
-        description = "Btrfs scrub on /data";
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = "${pkgs.btrfs-progs}/bin/btrfs scrub start -B /data";
-        };
-      };
     };
+  };
 
-    timers = {
-      btrfs-scrub = {
-        description = "Monthly Btrfs scrub";
-        wantedBy = ["timers.target"];
-        timerConfig = {
-          OnCalendar = "monthly";
-          Persistent = true;
-        };
-      };
-    };
+  services.btrfs.autoScrub = {
+    enable = true;
+    # One RAID1 filesystem; every subvolume mount shares it.
+    fileSystems = ["/data"];
   };
 }

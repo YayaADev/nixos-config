@@ -26,8 +26,6 @@ in {
       "/data/boox-koreader-data/settings/statistics.sqlite3:/app/data/statistics.sqlite3:ro"
     ];
 
-    extraOptions = [
-      "--label=io.containers.autoupdate=registry"
-    ];
+    labels."io.containers.autoupdate" = "registry";
   };
 }

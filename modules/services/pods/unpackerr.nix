@@ -44,8 +44,6 @@ in {
       "${config.age.secrets.sonarr-api-key.path}:${keyDir}/sonarr-api-key:ro"
     ];
 
-    extraOptions = [
-      "--label=io.containers.autoupdate=registry"
-    ];
+    labels."io.containers.autoupdate" = "registry";
   };
 }

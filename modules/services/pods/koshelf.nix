@@ -28,8 +28,8 @@ in {
       "/data/boox-koreader-data/settings:/settings:ro"
     ];
 
+    labels."io.containers.autoupdate" = "registry";
     extraOptions = [
-      "--label=io.containers.autoupdate=registry"
       "--group-add=980"
       "--unsetenv=KOSHELF_STATISTICS_DB"
     ];

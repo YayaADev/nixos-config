@@ -9,14 +9,11 @@
 }: let
   serviceConfig = constants.services.immich;
 in {
-  #  Pin to Postgres 16. An upgrade used v17 but v16 is what works here
+  # Pin Postgres 16: the existing data directory is v16.
+  # Listens on localhost only (module default); Immich uses the Unix socket.
   services.postgresql = {
     enable = true;
     package = pkgs.postgresql_16;
-    settings = {
-      listen_addresses = lib.mkForce "*";
-      port = 5432;
-    };
   };
 
   virtualisation.oci-containers.containers.immich-ml-rknn = {
@@ -39,8 +36,8 @@ in {
       "/proc/device-tree:/proc/device-tree:ro"
     ];
 
+    labels."io.containers.autoupdate" = "registry";
     extraOptions = [
-      "--label=io.containers.autoupdate=registry"
       "--security-opt=systempaths=unconfined"
       "--security-opt=apparmor=unconfined"
       "--device=/dev/dri"

@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+_: {
   # --- Boot Loader ---
   boot.loader.grub.enable = false;
   boot.loader.generic-extlinux-compatible = {
@@ -11,7 +11,6 @@
   };
 
   # --- Firmware ---
-  hardware.firmware = [pkgs.linux-firmware];
   hardware.enableRedistributableFirmware = true;
 
   hardware.graphics = {
