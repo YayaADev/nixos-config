@@ -3,6 +3,7 @@
   pkgs,
   inputs,
   constants,
+  private,
   ...
 }: let
   cfg = constants.services.minecraft;
@@ -80,12 +81,8 @@ in {
       entity-broadcast-range-percentage = 75;
     };
 
-    # Username = UUID (lookup: https://api.mojang.com/users/profiles/minecraft/<name>)
-    whitelist = {
-      TheShepardASJ = "0883f198-5b43-4d0b-a2a5-a9baaa573ac4";
-      KillYourVibe = "3292e1ea-e7a6-4fba-8f00-613aee653b00";
-      GuyWithShorts = "7f1d2cd1-0dbc-402e-a052-c6f14c5356ea";
-    };
+    # Username = UUID (https://api.mojang.com/users/profiles/minecraft/<name>)
+    whitelist = private.minecraftWhitelist;
   };
 
   nixpkgs.overlays = [inputs.nix-minecraft.overlays.default];

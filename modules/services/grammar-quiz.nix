@@ -1,8 +1,12 @@
-{pkgs, ...}: let
+{
+  pkgs,
+  inputs,
+  ...
+}: let
   grammar-quiz = pkgs.buildNpmPackage {
     pname = "grammar-quiz";
     version = "1.0.0";
-    src = /home/nixos/grammar-quiz;
+    src = inputs.grammar-quiz;
 
     npmDepsHash = "sha256-ZrM7tGoL3s7b5dau939ygMOcGZw0C95j+jDzMi9NUbc=";
 

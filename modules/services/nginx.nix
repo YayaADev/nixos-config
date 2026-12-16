@@ -4,6 +4,7 @@
   lib,
   config,
   constants,
+  private,
   ...
 }: {
   services.nginx = {
@@ -39,7 +40,7 @@
       # Add WebDAV virtual host manually since it needs special config
       {
         "webdav.home" = {
-          serverName = "webdav.home webdav.peakmalephysique.dev";
+          serverName = "webdav.home webdav.${private.domain}";
           listen = [
             {
               addr = "0.0.0.0";

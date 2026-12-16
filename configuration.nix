@@ -123,7 +123,6 @@ in {
     # --max-jobs 0: build only on the remote builder. If the builder is down,
     # the upgrade fails fast and does not fill the eMMC with a local build.
     flags = [
-      "--impure"
       "--max-jobs"
       "0"
     ];

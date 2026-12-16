@@ -11,11 +11,12 @@ ok() { printf "${GREEN}PASS${NC}  %s\n" "$1"; pass=$((pass+1)); }
 ko() { printf "${RED}FAIL${NC}  %s\n" "$1"; fail=$((fail+1)); }
 wo() { printf "${YELLOW}WARN${NC}  %s\n" "$1"; warn=$((warn+1)); }
 
-# Load API keys via nix eval (format-independent, survives reformats)
-eval "$(nix eval --impure --expr '
-  let e = import /home/nixos/nixos-config/envVars.nix; in
-  "export SONARR_KEY=${e.sonarr.apiKey} RADARR_KEY=${e.radarr.apiKey} PROWLARR_KEY=${e.prowlarr.apiKey} BAZARR_KEY=${e.bazarr.apiKey} JELLYFIN_KEY=${e.jellyfin.apiKey}"
-' --raw 2>/dev/null)"
+# API keys come from each app's own config (needs root).
+xml_key() { grep -oP '(?<=<ApiKey>)[^<]+' "$1" 2>/dev/null || true; }
+SONARR_KEY=$(xml_key /var/lib/sonarr/.config/NzbDrone/config.xml)
+RADARR_KEY=$(xml_key /var/lib/radarr/.config/Radarr/config.xml)
+PROWLARR_KEY=$(xml_key /var/lib/private/prowlarr/config.xml)
+BAZARR_KEY=$(awk '/^auth:/{f=1} f&&/apikey:/{print $2; exit}' /var/lib/bazarr/config/config.yaml 2>/dev/null || true)
 
 SYNCTHING_KEY=$(grep -oP '(?<=<apikey>)[^<]+' /var/lib/syncthing/.config/syncthing/config.xml 2>/dev/null || true)
 
@@ -91,11 +92,11 @@ echo ""
 echo "## 4. VPN + Torrent Stack"
 echo ""
 
-resp=$(curl -sf http://localhost:8000/v1/openvpn/status 2>/dev/null || true)
+resp=$(curl -sf -H @/var/lib/gluetun/auth/api-header http://localhost:8000/v1/vpn/status 2>/dev/null || true)
 [[ "$resp" == *'"running"'* ]] && ok "Gluetun VPN running" || ko "Gluetun VPN running"
 
-host_ip=$(ip -4 addr show end0 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | head -1)
-vpn_ip=$(curl -sf http://localhost:8000/v1/publicip/ip 2>/dev/null | grep -oP '"public_ip":"[^"]+"' | cut -d'"' -f4)
+host_ip=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oP '(?<=src )\S+')
+vpn_ip=$(podman exec gluetun cat /tmp/gluetun/ip 2>/dev/null || true)
 if [ -n "$vpn_ip" ] && [ "$vpn_ip" != "$host_ip" ]; then
   ok "VPN routes traffic (exit IP: $vpn_ip)"
 else
@@ -171,7 +172,7 @@ resp=$(curl -sf http://adguard.home/control/status 2>/dev/null || true)
 [[ "$resp" == *'"running"'* ]] && ok "AdGuard running" || ko "AdGuard running"
 
 resolved=$(dig +short @127.0.0.1 jellyfin.home 2>/dev/null | tail -1)
-[[ "$resolved" == "192.168.68.59" ]] && ok "DNS *.home → 192.168.68.59" || ko "DNS *.home → ${resolved:-empty}"
+[[ -n "$resolved" && "$resolved" == "$host_ip" ]] && ok "DNS *.home → host IP" || ko "DNS *.home → ${resolved:-empty}"
 
 echo ""
 # ============================================================
@@ -188,7 +189,8 @@ echo ""
 
 systemctl is-active 'cloudflared-tunnel-*.service' >/dev/null 2>&1 && ok "Cloudflared tunnel active" || wo "Cloudflared tunnel inactive"
 
-resp=$(curl -sf --connect-timeout 10 https://jellyfin.peakmalephysique.dev/health 2>/dev/null || true)
+domain=$(nix eval --raw --file /home/nixos/nixos-private/default.nix domain 2>/dev/null || true)
+resp=$(curl -sf --connect-timeout 10 "https://jellyfin.$domain/health" 2>/dev/null || true)
 [[ "$resp" == *'Healthy'* ]] && ok "Jellyfin via tunnel" || wo "Tunnel inconclusive"
 
 echo ""

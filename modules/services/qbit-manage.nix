@@ -1,4 +1,8 @@
-{pkgs, ...}: let
+{
+  config,
+  pkgs,
+  ...
+}: let
   stateDir = "/var/lib/qbit-manage";
 
   # Plain YAML file, not generated text. The `!ENV` entries are real YAML tags
@@ -30,9 +34,8 @@ in {
         # No RemainAfterExit. That flag is what stopped setup-media-acls.timer
         # from ever firing again.
         WorkingDirectory = stateDir;
-        # Two lines: QBIT_USER=... and QBIT_PASS=...
-        # Mode 0600, root owned, outside the nix store.
-        EnvironmentFile = "${stateDir}/env";
+        # QBIT_USER and QBIT_PASS for the `!ENV` tags in the config.
+        EnvironmentFile = config.age.secrets.qbittorrent-webui.path;
       };
 
       # The config dir must be writable. modules/util.py:335 creates logs/ and

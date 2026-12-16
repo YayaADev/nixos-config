@@ -1,7 +1,7 @@
 {
   pkgs,
   lib,
-  envVars,
+  private,
   constants,
   ...
 }: let
@@ -58,7 +58,7 @@ in {
           "video"
         ];
         shell = pkgs.zsh;
-        openssh.authorizedKeys.keys = envVars.sshKeys;
+        openssh.authorizedKeys.keys = private.sshKeys;
       };
     }
     // systemServiceUsers.users; # Merge system service users

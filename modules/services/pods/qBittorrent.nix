@@ -2,7 +2,6 @@
   config,
   pkgs,
   constants,
-  envVars,
   ...
 }: let
   serviceConfig = constants.services.qbittorrent;
@@ -67,6 +66,7 @@ in {
         wants = ["podman-gluetun.service"];
         serviceConfig = {
           Type = "oneshot";
+          LoadCredential = "mam-session-id:${config.age.secrets.mam-session-id.path}";
         };
         script = ''
           echo "Waiting for Gluetun to be ready..."
@@ -81,10 +81,12 @@ in {
           [ $timeout -le 0 ] && echo "Gluetun not ready, skipping MAM seedbox update" && exit 1
 
           echo "Registering MAM Dynamic Seedbox IP..."
-          response=$(${pkgs.podman}/bin/podman exec gluetun \
-            wget --quiet --content-on-error -O- \
-            --header="Cookie: mam_id=${envVars.mam.vpnSessionId}" \
-            https://t.myanonamouse.net/json/dynamicSeedbox.php 2>&1) || true
+          # The cookie goes in on stdin to a 0600 wgetrc, so no argv shows it.
+          response=$(${pkgs.podman}/bin/podman exec -i gluetun sh -c '
+            umask 077; rc=$(mktemp); read -r id
+            printf "header = Cookie: mam_id=%s\n" "$id" > "$rc"
+            wget --config="$rc" --quiet --content-on-error -O- https://t.myanonamouse.net/json/dynamicSeedbox.php 2>&1
+            rm -f "$rc"' < "$CREDENTIALS_DIRECTORY/mam-session-id") || true
           echo "MAM response: $response"
 
           if ! echo "$response" | ${pkgs.gnugrep}/bin/grep -q '"Success":true'; then
@@ -111,6 +113,8 @@ in {
           RuntimeDirectory = "qbittorrent-health-check";
           RuntimeDirectoryMode = "0700";
           LoadCredential = "gluetun-api-header:${gluetunHeaderFile}";
+          # Sets QBIT_USER and QBIT_PASS; systemd reads it as root before the user drop.
+          EnvironmentFile = config.age.secrets.qbittorrent-webui.path;
         };
         script = ''
           echo "Checking Gluetun VPN..."
@@ -133,8 +137,8 @@ in {
             --output /dev/null --write-out '%{http_code}' \
             --cookie-jar "$cookieJar" \
             --header 'Referer: http://127.0.0.1:${toString serviceConfig.port}' \
-            --data-urlencode 'username=${envVars.qbittorrent.username}' \
-            --data-urlencode 'password=${envVars.qbittorrent.password}' \
+            --data-urlencode "username=$QBIT_USER" \
+            --data-urlencode "password=$QBIT_PASS" \
             http://127.0.0.1:${toString serviceConfig.port}/api/v2/auth/login)
           # qBittorrent 5.x answers a good login with 204 (older versions: 200).
           # A wrong password gives 401.
@@ -194,12 +198,15 @@ in {
         "--add-host=prowlarr:${constants.network.staticIP}"
       ];
       volumes = ["/var/lib/gluetun:/gluetun"];
+      # OPENVPN_* for the tunnel; QBIT_* for the port-forward hook below.
+      environmentFiles = [
+        config.age.secrets.protonvpn-openvpn.path
+        config.age.secrets.qbittorrent-webui.path
+      ];
 
       environment = {
         VPN_SERVICE_PROVIDER = "protonvpn";
         VPN_TYPE = "openvpn";
-        OPENVPN_USER = envVars.vpn.username;
-        OPENVPN_PASSWORD = envVars.vpn.password;
         UPDATER_PERIOD = "24h";
         UPDATER_VPN_SERVICE_PROVIDERS = "protonvpn";
         PORT_FORWARD_ONLY = "on"; # Filter to only P2P servers
@@ -216,7 +223,7 @@ in {
           done
           echo "qBittorrent ready, setting port {{PORTS}}"
           wget --quiet --save-cookies /tmp/qbt-cookies.txt --keep-session-cookies \
-            --post-data="username=${envVars.qbittorrent.username}&password=${envVars.qbittorrent.password}" \
+            --post-data="username=$QBIT_USER&password=$QBIT_PASS" \
             http://127.0.0.1:${toString serviceConfig.port}/api/v2/auth/login
           wget --quiet --load-cookies /tmp/qbt-cookies.txt --header="Content-Type: application/x-www-form-urlencoded" \
             --post-data="json={\"listen_port\":{{PORTS}}}" \

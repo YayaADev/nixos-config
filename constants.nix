@@ -1,8 +1,7 @@
 {
-  envVars,
+  private,
   pkgs,
 }: let
-  secrets = envVars;
   inherit (pkgs) lib;
 
   services = {
@@ -192,12 +191,7 @@
     gid = 980;
   };
 in {
-  network = {
-    inherit (secrets) staticIP;
-    inherit (secrets) gateway;
-    inherit (secrets) interface;
-    inherit (secrets) subnet;
-  };
+  inherit (private) network;
 
   inherit services;
 

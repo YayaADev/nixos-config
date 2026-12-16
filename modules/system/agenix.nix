@@ -1,13 +1,14 @@
-_: let
-  secretsDir = "/home/nixos/nixos-config/secrets"; # not nix friendly cuz its hard coded to my path, nix wants me to do smth with flakes
+{inputs, ...}: let
+  secretsDir = "${inputs.private}/secrets";
+  rootOnly = file: {
+    file = "${secretsDir}/${file}";
+    owner = "root";
+    group = "root";
+    mode = "0400";
+  };
 in {
   age.secrets = {
-    tailscale-authkey = {
-      file = "${secretsDir}/tailscale-authkey.age";
-      owner = "root";
-      group = "root";
-      mode = "0400";
-    };
+    tailscale-authkey = rootOnly "tailscale-authkey.age";
 
     cloudflared-creds = {
       file = "${secretsDir}/cloudflared-creds.age";
@@ -23,13 +24,16 @@ in {
       mode = "0400";
     };
 
-    # playitd runs as a DynamicUser and reads this via systemd LoadCredential,
-    # so root-only is correct.
-    playit-secret = {
-      file = "${secretsDir}/playit-secret.age";
-      owner = "root";
-      group = "root";
-      mode = "0400";
-    };
+    # playitd runs as a DynamicUser and reads this via systemd LoadCredential.
+    playit-secret = rootOnly "playit-secret.age";
+
+    # QBIT_USER/QBIT_PASS: qbit-manage, the health check, and the gluetun port hook.
+    qbittorrent-webui = rootOnly "qbittorrent-webui.env.age";
+    # OPENVPN_USER/OPENVPN_PASSWORD for gluetun, read by podman --env-file.
+    protonvpn-openvpn = rootOnly "protonvpn-openvpn.env.age";
+    mam-session-id = rootOnly "mam-session-id.age";
+    # Raw keys: recyclarr (LoadCredential) and unpackerr (filepath: mount).
+    radarr-api-key = rootOnly "radarr-api-key.age";
+    sonarr-api-key = rootOnly "sonarr-api-key.age";
   };
 }

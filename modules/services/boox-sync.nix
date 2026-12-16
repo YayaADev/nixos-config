@@ -1,5 +1,6 @@
 {
   constants,
+  private,
   pkgs,
   ...
 }: let
@@ -28,7 +29,7 @@ in {
 
       devices = {
         boox-go7 = {
-          id = "RVM6OHK-3DLFD37-EXXEE3N-RPSUZHB-MIGZRTL-SPFHY7T-EEWTKVD-FAHOZQW";
+          id = private.syncthing.booxDeviceId;
           name = "boox-go7";
         };
       };

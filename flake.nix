@@ -33,6 +33,18 @@
       url = "github:Infinidoge/nix-minecraft";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Local-only repo: private values, agenix rules, and encrypted secrets.
+    # After editing it: commit there, then `nix flake update private`.
+    private = {
+      url = "git+file:///home/nixos/nixos-private";
+      flake = false;
+    };
+
+    grammar-quiz = {
+      url = "git+file:///home/nixos/grammar-quiz";
+      flake = false;
+    };
   };
 
   outputs = inputs @ {
@@ -67,9 +79,9 @@
         }
     );
 
-    envVars = import /home/nixos/nixos-config/envVars.nix;
+    private = import inputs.private;
     constants = import ./constants.nix {
-      inherit envVars;
+      inherit private;
       pkgs = pkgsFor targetSystem;
     };
   in {
@@ -77,7 +89,7 @@
       system = targetSystem;
 
       specialArgs = {
-        inherit inputs constants envVars;
+        inherit inputs constants private;
       };
 
       modules = [

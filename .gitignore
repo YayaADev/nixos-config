@@ -2,7 +2,7 @@
 result*
 secrets
 
-# Secrets and authentication
+# Secrets live in ~/nixos-private; never commit them here.
 *.age
 envVars.nix
 

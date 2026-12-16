@@ -2,6 +2,7 @@
   config,
   pkgs,
   constants,
+  private,
   ...
 }: let
   cfg = constants.services.blog;
@@ -21,7 +22,7 @@
         enablePopovers: true,
         analytics: null,
         locale: "en-US",
-        baseUrl: "blog.peakmalephysique.dev",
+        baseUrl: "blog.${private.domain}",
         ignorePatterns: ["private", "templates", ".obsidian", "*.excalidraw.md"],
         defaultDateType: "created",
         theme: {

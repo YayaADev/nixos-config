@@ -19,18 +19,20 @@
 
     shellAliases = {
       # NixOS specific
-      rebuild = "sudo nixos-rebuild switch --flake /home/nixos/nixos-config --impure --option builders ''";
-      rebuild-test = "sudo nixos-rebuild test --flake /home/nixos/nixos-config --impure --option builders ''";
-      rebuild-boot = "sudo nixos-rebuild boot --flake /home/nixos/nixos-config --impure --option builders ''";
-      rebuild-dry = "nixos-rebuild build --flake /home/nixos/nixos-config --dry-run --impure --option builders ''";
+      rebuild = "sudo nixos-rebuild switch --flake /home/nixos/nixos-config --option builders ''";
+      rebuild-test = "sudo nixos-rebuild test --flake /home/nixos/nixos-config --option builders ''";
+      rebuild-boot = "sudo nixos-rebuild boot --flake /home/nixos/nixos-config --option builders ''";
+      rebuild-dry = "nixos-rebuild build --flake /home/nixos/nixos-config --dry-run --option builders ''";
 
       # Remote builds (on x86 Ryzen 9)
-      rebuild-remote = "sudo nixos-rebuild switch --flake /home/nixos/nixos-config --impure --max-jobs 0";
-      rebuild-remote-test = "sudo nixos-rebuild test --flake /home/nixos/nixos-config --impure --max-jobs 0";
-      rebuild-remote-boot = "sudo nixos-rebuild boot --flake /home/nixos/nixos-config --impure --max-jobs 0";
+      rebuild-remote = "sudo nixos-rebuild switch --flake /home/nixos/nixos-config --max-jobs 0";
+      rebuild-remote-test = "sudo nixos-rebuild test --flake /home/nixos/nixos-config --max-jobs 0";
+      rebuild-remote-boot = "sudo nixos-rebuild boot --flake /home/nixos/nixos-config --max-jobs 0";
 
       flake-update = "cd /home/nixos/nixos-config && nix flake update";
-      flake-check = "cd /home/nixos/nixos-config && nix flake check --keep-going --impure";
+      # After a commit in ~/nixos-private or ~/grammar-quiz, before a rebuild.
+      local-inputs-update = "cd /home/nixos/nixos-config && nix flake update private grammar-quiz";
+      flake-check = "cd /home/nixos/nixos-config && nix flake check --keep-going";
       rollback = "sudo nixos-rebuild switch --rollback";
 
       # Cleanup, search

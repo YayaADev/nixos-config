@@ -5,7 +5,7 @@ You hallucinate NixOS options. This is the #1 source of broken configs. Follow t
 ## Before using ANY services.*, programs.*, networking.*, systemd.*, or virtualisation.* option:
 
 1. **If you are not 100% certain the option exists with that exact name and type** — verify it:
-   - Run: nix eval --impure --expr 'let flake = builtins.getFlake "/home/nixos/nixos-config"; in flake.nixosConfigurations.nixos-cm3588.options.services.FOO' 2>&1 | head -5
+   - Run: nix eval /home/nixos/nixos-config#nixosConfigurations.nixos-cm3588.options.services.FOO.description 2>&1 | head -5
    - Or WebFetch from search.nixos.org/options with the option name
    - Or grep nixpkgs source to find the module that declares the option
 

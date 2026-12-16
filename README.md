@@ -176,10 +176,10 @@ All services available via `.home` domains:
 - etc.
 
 ### External Access (via Cloudflare Tunnel)
-Select services exposed via HTTPS at `*.peakmalephysique.dev`:
-- **Jellyfin**: https://jellyfin.peakmalephysique.dev
-- **Jellyseerr**: https://requests.peakmalephysique.dev
-- **WebDAV**: https://webdav.peakmalephysique.dev (requires Basic Auth + optional E2E encryption)
+Select services exposed via HTTPS at `*.<your-domain>`:
+- **Jellyfin**: `https://jellyfin.<your-domain>`
+- **Jellyseerr**: `https://requests.<your-domain>`
+- **WebDAV**: `https://webdav.<your-domain>` (requires Basic Auth + optional E2E encryption)
 
 ### Backup Strategy
 - **Configuration**: Git repository (this repo)

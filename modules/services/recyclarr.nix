@@ -1,4 +1,4 @@
-{envVars, ...}: {
+{config, ...}: {
   services.recyclarr = {
     enable = true;
     user = "recyclarr";
@@ -9,7 +9,7 @@
       radarr = {
         radarr_main = {
           base_url = "http://radarr.home";
-          api_key = envVars.radarr.apiKey;
+          api_key._secret = config.age.secrets.radarr-api-key.path;
           quality_definition.type = "movie";
 
           quality_profiles = [
@@ -30,7 +30,7 @@
       sonarr = {
         sonarr_main = {
           base_url = "http://sonarr.home";
-          api_key = envVars.sonarr.apiKey;
+          api_key._secret = config.age.secrets.sonarr-api-key.path;
 
           quality_definition.type = "series";
 

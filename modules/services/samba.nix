@@ -1,4 +1,11 @@
-_: {
+{
+  lib,
+  constants,
+  ...
+}: let
+  # First three octets of the host IP, e.g. "10.0.0.": the /24 the host is on.
+  lanPrefix = lib.concatStringsSep "." (lib.take 3 (lib.splitString "." constants.network.staticIP)) + ".";
+in {
   services.samba = {
     enable = true;
     openFirewall = true;
@@ -10,8 +17,8 @@ _: {
         "netbios name" = "CM3588NAS";
         security = "user";
 
-        # Only allow local network
-        "hosts allow" = "192.168.68. 127.0.0.1 localhost";
+        # Only allow the host's own /24 and loopback.
+        "hosts allow" = "${lanPrefix} 127.0.0.1 localhost";
         "hosts deny" = "0.0.0.0/0";
 
         # Performance

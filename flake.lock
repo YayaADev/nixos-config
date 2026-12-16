@@ -74,6 +74,22 @@
         "type": "github"
       }
     },
+    "grammar-quiz": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1788413517,
+        "narHash": "sha256-Pm02TE61E8liUK6YcMxHXrvZVieY+j4IkwMNHC/WCTw=",
+        "ref": "refs/heads/main",
+        "rev": "344a2920a50fe3f7e9c8e70f729c5d160bd4efce",
+        "revCount": 5,
+        "type": "git",
+        "url": "file:///home/nixos/grammar-quiz"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/nixos/grammar-quiz"
+      }
+    },
     "nix-minecraft": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -165,14 +181,32 @@
         "type": "github"
       }
     },
+    "private": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797228582,
+        "narHash": "sha256-9SF2H+E9txp35c6dFqfCOonAPnl98zTl82uezY4fqCw=",
+        "ref": "refs/heads/main",
+        "rev": "c9ed79158335c74a3368d1dc948cd03a80f271eb",
+        "revCount": 1,
+        "type": "git",
+        "url": "file:///home/nixos/nixos-private"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/nixos/nixos-private"
+      }
+    },
     "root": {
       "inputs": {
         "agenix": "agenix",
         "friendlyelecCM3588": "friendlyelecCM3588",
+        "grammar-quiz": "grammar-quiz",
         "nix-minecraft": "nix-minecraft",
         "nixpkgs": "nixpkgs",
         "nixpkgs-kernel": "nixpkgs-kernel",
         "playit-nixos-module": "playit-nixos-module",
+        "private": "private",
         "treefmt-nix": "treefmt-nix"
       }
     },

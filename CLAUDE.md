@@ -49,18 +49,19 @@ This is a **NixOS system** running on a FriendlyElec CM3588 (RK3588 ARM). All so
 Shell aliases defined in `modules/programs/zsh.nix`:
 
 ```bash
-rebuild              # nixos-rebuild switch (local, --impure, no remote builder)
+rebuild              # nixos-rebuild switch (local, no remote builder)
 rebuild-test         # nixos-rebuild test
 rebuild-boot         # nixos-rebuild boot
 rebuild-dry          # nixos-rebuild dry-run
 rebuild-remote       # nixos-rebuild switch (offload to x86 builder via SSH)
 flake-update         # nix flake update
-flake-check          # nix flake check --keep-going --impure
+local-inputs-update  # nix flake update private grammar-quiz (after a commit there)
+flake-check          # nix flake check --keep-going
 rollback             # nixos-rebuild switch --rollback
 nix-gc               # nix-collect-garbage -d
 ```
 
-All rebuilds pass `--impure` (envVars.nix uses an absolute path) and `--flake /home/nixos/nixos-config`.
+Evaluation is pure: no `--impure`. Private values come from the `private` flake input.
 
 ## Code Quality
 
@@ -130,8 +131,10 @@ in {
 
 ### Secrets
 
-- **Agenix**: encrypted `.age` files in `secrets/` (git-ignored). Public keys in `secrets.nix`.
-- **envVars.nix**: plaintext secrets/IPs (git-ignored). Template at `envVarsTemplate.nix`.
+- **Private repo** `~/nixos-private` (local only, never public), the `private` flake input:
+  `default.nix` (IP, subnet, SSH keys, domain, tunnel ID, Syncthing ID, whitelist),
+  `agenix-rules.nix`, and `secrets/*.age`. Template: `private.example.nix`.
+- Edit a secret: `cd ~/nixos-private && agenix -e secrets/<name>.age`, commit, then `local-inputs-update`.
 
 ### Storage
 
@@ -156,9 +159,9 @@ ACL-based. Services in `media` group (GID 980). Containers with fixed UIDs get e
 
 | File | Purpose |
 |------|---------|
-| `flake.nix` | Inputs: nixpkgs-unstable, nixos-friendlyelec-cm3588, agenix, treefmt-nix |
+| `flake.nix` | Inputs: nixpkgs-unstable, nixpkgs-kernel (pinned), nixos-friendlyelec-cm3588, agenix, private, grammar-quiz |
 | `constants.nix` | Service registry — ports, hostnames, user config |
-| `envVars.nix` | Network config, API keys, credentials (git-ignored) |
+| `private.example.nix` | Shape of `~/nixos-private/default.nix` (placeholders only) |
 | `configuration.nix` | Top-level system config, auto-imports all modules |
 | `modules/lib.nix` | Shared helper functions for service modules |
 | `modules/services/pods/podman-base.nix` | Core Podman infrastructure |
