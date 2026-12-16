@@ -5,9 +5,8 @@
 }: let
   stateDir = "/var/lib/qbit-manage";
 
-  # Plain YAML file, not generated text. The `!ENV` entries are real YAML tags
-  # (modules/util.py:1491 registers a constructor), so a Nix YAML writer would
-  # quote them and break the credential lookup.
+  # Plain YAML: a Nix YAML writer would quote the `!ENV` tags and break
+  # the credential lookup.
   configFile = ./qbit-manage-config.yml;
 in {
   systemd = {
@@ -32,16 +31,14 @@ in {
         EnvironmentFile = config.age.secrets.qbittorrent-webui.path;
       };
 
-      # The config dir must be writable. modules/util.py:335 creates logs/ and
-      # .backups/ inside it, so the store path cannot be used directly.
-      # Copying each run keeps the repo the single source of truth.
+      # qbit-manage writes logs/ and .backups/ next to its config, so copy the
+      # store file to the writable state dir on each run.
       preStart = ''
         ${pkgs.coreutils}/bin/install -m 0600 -T \
           ${configFile} ${stateDir}/config.yml
       '';
 
-      # --run bypasses the built-in scheduler so systemd owns the timing.
-      # Logs land in ${stateDir}/logs/ by default.
+      # --run skips the built-in scheduler; systemd owns the timing.
       script = ''
         ${pkgs.qbit-manage}/bin/qbit-manage \
           --run \

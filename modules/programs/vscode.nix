@@ -58,12 +58,8 @@
     wantedBy = ["default.target"];
   };
 
-  # VS Code downloads a server (about 630M) per client release. Its own
-  # 5-entry LRU fails in practice (microsoft/vscode#246885): 8 servers held
-  # 4.4G on 2026-12-04. The official `code tunnel prune` reported success
-  # here but deleted nothing, so this does what community scripts do: keep
-  # the 2 newest servers in lru.json order, keep any server a process uses,
-  # and delete the rest.
+  # VS Code's server LRU fails (microsoft/vscode#246885) and `code tunnel prune`
+  # deletes nothing. Keep the 2 newest and any in use; delete the rest.
   systemd.services.prune-vscode-server = {
     description = "Delete old VS Code server versions";
     path = with pkgs; [coreutils jq procps];

@@ -6,9 +6,8 @@
 }: let
   serviceConfig = constants.services.adguard;
 
-  # Stable filter ID from the URL hash. AdGuard stores each list as
-  # data/filters/<id>.txt. Without a fixed ID, AdGuard makes a new ID and a new
-  # file on each restart, and never deletes the old files.
+  # Stable filter ID from the URL hash. Without it, AdGuard makes a new
+  # data/filters/<id>.txt on each restart and never deletes the old one.
   withStableId = filter:
     filter
     // {
@@ -141,8 +140,8 @@ in {
     };
   };
 
-  # Delete filter files that do not belong to a current filter (old IDs and
-  # removed lists). Runs after the module's own pre-start config merge.
+  # Delete filter files that match no current filter.
+  # Runs after the module's own pre-start config merge.
   systemd.services.adguardhome.preStart = lib.mkAfter ''
     filters_dir="$STATE_DIRECTORY/data/filters"
     if [ -d "$filters_dir" ]; then

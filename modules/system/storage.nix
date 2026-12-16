@@ -13,9 +13,7 @@ in {
     acl
   ];
 
-  # nixpkgs eaad089 turned journald.extraConfig into a hard assertion.
-  # Verified: services.journald.settings.Journal is
-  # "open submodule of attribute set of (systemd option)".
+  # nixpkgs eaad089 made journald.extraConfig an assertion; use settings.Journal.
   services.journald.settings.Journal = {
     SystemMaxUse = "500M";
     MaxRetentionSec = "30day";
@@ -96,15 +94,8 @@ in {
         '';
       };
 
-      # No timer on purpose. Measured over 36 days with this unit dead:
-      # zero directory drift, zero group drift, and the only files lacking
-      # group write under /data/media were 292 Jellyfin trickplay tiles that
-      # Jellyfin alone reads. Inheritance does the work: the setgid bit on
-      # directories carries the media group, and the default ACLs carry
-      # group:media:rwx to everything new.
-      #
-      # wantedBy multi-user.target keeps the boot run. Start it by hand after
-      # adding a service whose fixed container UID needs its own ACL entry.
+      # No timer: setgid dirs and default ACLs keep permissions (no drift in 36d).
+      # Runs at boot; start by hand after adding a container with a fixed UID.
       setup-media-acls = {
         description = "Ensure correct ACLs on storage directories";
         after = ["local-fs.target"];
@@ -124,8 +115,7 @@ in {
           ${setfacl} -R -d -m g:${mediaGroup}:rwx /data/media
           ${setfacl} -R -m g:${mediaGroup}:rwx /data/media
 
-          # Per-service user ACLs for containers whose stepped-down
-          # process does not have media group membership
+          # Container users without media group membership need their own ACLs.
           ${setfacl} -R -m u:qbittorrent:rwx /data/media/downloads
           ${setfacl} -R -d -m u:qbittorrent:rwx /data/media/downloads
 

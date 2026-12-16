@@ -7,10 +7,7 @@
         "memory mode" = "dbengine";
         "page cache size" = 32;
       };
-      # Explicit size and time per tier. The legacy key
-      # "dbengine multihost disk space" capped only tier 0, turned off the
-      # default retention times, and left tiers 1 and 2 at 1 GiB each.
-      # Setting any size also turns off the default times, so set both.
+      # Set size and time per tier: any size setting turns off default times.
       db = {
         "storage tiers" = 3;
         "dbengine tier 0 retention size" = "256MiB";

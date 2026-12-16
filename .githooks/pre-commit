@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Runs linters/fixers on staged .nix files before commit.
-# Tools resolve from PATH — no hardcoded store paths.
+# Format and lint staged .nix files; tools come from PATH.
 
 staged_nix=$(git diff --cached --name-only --diff-filter=ACM | grep "\.nix$")
 [ -z "$staged_nix" ] && exit 0

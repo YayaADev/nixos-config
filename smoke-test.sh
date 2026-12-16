@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# NixOS CM3588 Home Server — Integration Smoke Test
-# Run after nixos-rebuild to verify all services function correctly.
-# Usage: sudo ./smoke-test.sh
+# CM3588 smoke test, run after nixos-rebuild: sudo ./smoke-test.sh
 set -uo pipefail
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[0;33m'; NC='\033[0m'

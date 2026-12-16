@@ -14,7 +14,6 @@ in {
     StateDirectory = "flaresolverr";
   };
 
-  # No tmpfiles rule for /var/lib/flaresolverr, same reason as prowlarr:
-  # DynamicUser=yes plus StateDirectory makes it a symlink to
-  # /var/lib/private/flaresolverr, which systemd creates and owns.
+  # No tmpfiles rule: DynamicUser + StateDirectory make /var/lib/flaresolverr
+  # a systemd-owned symlink to /var/lib/private/flaresolverr.
 }

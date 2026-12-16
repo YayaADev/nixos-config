@@ -1,18 +1,8 @@
-# qbit-manage configuration.
-#
-# This is NOT a copy of your qBittorrent UI settings. It is a rule set that
-# qbit-manage applies to torrents. The only qBittorrent global setting it
-# touches is max_ratio_act, which it forces to 0 (Stop) when share_limits runs.
-#
-# Values duplicated from constants.nix on purpose, because this is plain YAML
-# and cannot read Nix:
-#   qbt.host port 8090  <- constants.services.qbittorrent.port
-#   torrents_dir        <- constants.services.qbittorrent.homeDir
-#
-# Verified against qbit-manage 4.11.0 source.
+# qbit-manage rules for torrents; not a copy of the qBittorrent UI settings.
+# Duplicated from constants.nix (YAML cannot read Nix): port 8090, torrents_dir.
 
 commands:
-  # ── SAFETY SWITCH. true means report only, change nothing. ──
+  # Safety switch: true reports only and changes nothing.
   dry_run: false
   recheck: false
   cat_update: false
@@ -22,8 +12,8 @@ commands:
   rem_orphaned: true
   tag_nohardlinks: true
   share_limits: true
-  # qbit-manage 4.14.0 supports qBittorrent v5.3.0 or lower. We run v5.3.1, a
-  # patch release. Set back to false when a qbit-manage release supports it.
+  # qbit-manage supports qBittorrent <= v5.3.0; we run v5.3.1.
+  # Set back to false when a release supports it.
   skip_qb_version_check: true
   skip_cleanup: false
 
@@ -57,8 +47,7 @@ settings:
 
 directory:
   root_dir: "/data/media/downloads/"
-  # remote_dir omitted. modules/config.py:944 defaults it to root_dir, and the
-  # container mounts "/data/media:/data/media", so paths already match.
+  # remote_dir defaults to root_dir; the container mount uses the same paths.
   recycle_bin: "/data/media/downloads/.RecycleBin"
   torrents_dir: "/var/lib/qbittorrent/qBittorrent/data/BT_backup"
   orphaned_dir: "/data/media/downloads/orphaned_data"
@@ -77,15 +66,8 @@ nohardlinks:
     ignore_root_dir: true
 
 share_limits:
-  # Priority 1: an upgrade deleted the library file, so this copy is superseded.
-  #
-  # Validator rules in modules/config.py:878-897 apply when min_seeding_time > 0:
-  #   1. min_seeding_time <= max_seeding_time, unless max_seeding_time is -1
-  #   2. max_ratio MUST be greater than 0
-  # So max_ratio is a token 0.01. The real control is the seeding time pair:
-  # delete a superseded copy once it has seeded for min_seeding_time.
-  # share_limits.py:734 gates every deletion on min_seeding_time, and
-  # share_limits.py:722 resets the limits and resumes the torrent if unmet.
+  # Priority 1: superseded copy (library file gone). Delete after 14d seeding.
+  # The validator needs max_ratio > 0 when min_seeding_time is set, so 0.01.
   noHL:
     priority: 1
     include_all_tags:
@@ -107,14 +89,8 @@ share_limits:
     max_seeding_time: -1
     cleanup: false
 
-  # Priority 999: everything that did not match above, meaning public trackers.
-  #
-  # Your policy is seed forever unless superseded, so this matches private-keep:
-  # no ratio limit, no time limit, no cleanup. A ratio limit here would STOP
-  # the torrent seeding even though cleanup is false.
-  #
-  # cleanup stays FALSE as a safety net. If tagging ever fails, every torrent
-  # lands in this group, and nothing here can be deleted.
+  # Priority 999: public trackers; seed forever (a ratio limit would stop them).
+  # cleanup false is a safety net: if tagging fails, nothing gets deleted.
   default:
     priority: 999
     max_ratio: -1
@@ -136,6 +112,5 @@ orphaned:
     - "**/*_unpackerred"
     - "/data/media/downloads/.RecycleBin/**"
     - "/data/media/downloads/orphaned_data/**"
-  # NOT a per-run batch size. remove_orphaned.py:102 ABORTS the whole run if
-  # the detected count exceeds this. Must sit above your real orphan count.
+  # Not a batch size: the whole run aborts if the orphan count exceeds it.
   max_orphaned_files_to_delete: 50

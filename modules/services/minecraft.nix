@@ -8,14 +8,10 @@
 }: let
   cfg = constants.services.minecraft;
 
-  # Sized for this box: 32 GB RAM shared with Immich ML, Jellyfin, Postgres,
-  # *arr stack, etc. (~19 GB typically free). 6 GB heap comfortably serves
-  # ~10 players; more heap only lengthens GC pauses.
+  # 6G heap fits the shared 32G box and serves ~10 players.
   heap = "6G";
 
-  # Aikar's G1GC flags (https://docs.papermc.io/paper/aikars-flags),
-  # the <12 GB heap variant. G1RSetUpdatingPauseIntervalMillis omitted:
-  # it no longer exists in JDK 21+.
+  # Aikar's G1GC flags, <12G variant (https://docs.papermc.io/paper/aikars-flags).
   jvmFlags = [
     "-Xms${heap}"
     "-Xmx${heap}"
@@ -47,15 +43,13 @@ in {
   services.minecraft-server = {
     enable = true;
     eula = true;
-    # PaperMC (vanilla-compatible, much faster tick loop on the A76 cores),
-    # from nix-minecraft since nixpkgs' papermc is stuck on 1.21.11.
-    # Clients must match this Minecraft version. 26.3 builds are ALPHA for
-    # now; this tracks the newest 26.3 build on `nix flake update nix-minecraft`.
+    # Paper from nix-minecraft (nixpkgs papermc is stuck on 1.21.11).
+    # 26.3 builds are alpha; clients must match this version.
     package = pkgs.paperServers.paper-26_3;
     declarative = true;
-    # TCP 25565 is opened centrally via constants.allTcpPorts (networking.nix).
+    # TCP 25565 opens via constants.allTcpPorts (networking.nix).
     openFirewall = false;
-    # /var/lib is on the NVMe Btrfs RAID1, not the eMMC.
+    # /var/lib is on the NVMe, not the eMMC.
     dataDir = "/var/lib/minecraft";
     jvmOpts = lib.concatStringsSep " " jvmFlags;
 
@@ -65,14 +59,12 @@ in {
       gamemode = "survival";
       difficulty = "normal";
       max-players = 10;
-      # Main tick thread is the bottleneck on ARM: keep simulation distance
-      # low, view distance moderate (Paper sends distant chunks cheaply).
+      # The tick thread limits ARM: low simulation distance, moderate view.
       view-distance = 10;
       simulation-distance = 6;
       online-mode = true;
-      # Required: server is publicly reachable via playit.gg.
-      # whitelist.json is a read-only Nix store link, so in-game
-      # `/whitelist add` won't persist — add players below instead.
+      # Required: public via playit.gg. whitelist.json is read-only, so add
+      # players in `whitelist` below, not with `/whitelist add`.
       white-list = true;
       enforce-whitelist = true;
       spawn-protection = 0;

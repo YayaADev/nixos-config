@@ -9,8 +9,7 @@
   qbtUser = "qbittorrent";
   qbtGroup = "qbittorrent";
 
-  # Gluetun control server auth. The API key is generated on the host at first
-  # start and never enters the Nix store or this repository.
+  # Gluetun control server API key: generated on the host, never in the store.
   gluetunAuthDir = "/var/lib/gluetun/auth";
   gluetunHeaderFile = "${gluetunAuthDir}/api-header";
 in {
@@ -26,8 +25,8 @@ in {
     ];
 
     services = {
-      # Gluetun v3.39.1 and later deny every control server route by default.
-      # This unit creates one API key that may only read the OpenVPN status.
+      # Gluetun >= v3.39.1 denies all control routes by default.
+      # Create one API key that may only read the VPN status.
       gluetun-auth-init = {
         description = "Create Gluetun control server API key and auth config";
         wantedBy = ["multi-user.target"];
@@ -140,8 +139,7 @@ in {
             --data-urlencode "username=$QBIT_USER" \
             --data-urlencode "password=$QBIT_PASS" \
             http://127.0.0.1:${toString serviceConfig.port}/api/v2/auth/login)
-          # qBittorrent 5.x answers a good login with 204 (older versions: 200).
-          # A wrong password gives 401.
+          # Good login: 204 on qBittorrent 5.x, 200 on older; bad password: 401.
           if [ "$loginStatus" != 200 ] && [ "$loginStatus" != 204 ]; then
             echo "qBittorrent-nox authentication failed (HTTP $loginStatus)"
             exit 1
