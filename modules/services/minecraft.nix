@@ -39,6 +39,10 @@
     "-Daikars.new.flags=true"
   ];
 in {
+  # nixpkgs 0d8ee6d kills the server on fchown (~@chown); Paper calls it on start.
+  # Return EPERM instead: the JDK ignores a failed fchown.
+  systemd.services.minecraft-server.serviceConfig.SystemCallErrorNumber = "EPERM";
+
   services.minecraft-server = {
     enable = true;
     eula = true;
